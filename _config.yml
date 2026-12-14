@@ -48,7 +48,9 @@ disqus_shortname:
 about: 
   banner: ""
   avatar: css/images/logo.png # https://avatars.githubusercontent.com/u/193553060?s=96&v=4
-  description: # "Somthing about you"
+  description: 
+    - "something about you"
+    - "another line"
   weibo_username: 
   twitter_username: 
   github_username:
