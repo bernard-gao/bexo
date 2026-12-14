@@ -7,7 +7,18 @@
     <% descriptions.filter(Boolean).forEach(description => { %><p class="description"><%= description %></p><% }); %>
     <section class="share-icons" aria-label="Social links">
       <% vexo_social().forEach(item => { %>
-        <a class="icon-<%= item.name %>" href="<%= item.href %>" target="_blank" rel="noopener noreferrer" aria-label="<%= item.name %>"><span class="fa-stack fa-lg"><i class="fa fa-circle fa-stack-2x" aria-hidden="true"></i><% if (item.name === 'zhihu' || item.name === 'douban') { %><span class="fa fa-stack-1x fa-inverse"><%= item.name === 'zhihu' ? '知' : '豆' %></span><% } else { %><i class="fa fa-<%= item.name %> fa-stack-1x fa-inverse" aria-hidden="true"></i><% } %></span></a>
+        <a class="icon-<%= item.name %>" href="<%= item.href %>" target="_blank" rel="noopener noreferrer" aria-label="<%= item.name %>">
+          <span class="fa-stack fa-lg">
+            <i class="fa fa-circle fa-stack-2x" aria-hidden="true"></i>
+            <% if (item.name==='zhihu' || item.name==='douban' ) { %>
+              <span class="fa fa-stack-1x fa-inverse">
+                <%= item.name==='zhihu' ? '知' : '豆' %>
+              </span>
+            <% } else { %>
+              <i class="fa fa-<%= item.name %> fa-stack-1x fa-inverse" aria-hidden="true"></i>
+            <% } %>
+          </span>
+        </a>
       <% }); %>
     </section>
   </section>
