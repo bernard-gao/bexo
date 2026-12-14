@@ -49,14 +49,21 @@ about:
   banner: ""
   avatar: css/images/logo.png # https://avatars.githubusercontent.com/u/193553060?s=96&v=4
   description: 
-    - "something about you"
-    - "another line"
+    # - "something about you"
+    #  "another line"
   weibo_username: 
   twitter_username: 
   github_username:
   zhihu_username: 
   douban_username: 
   linkedin_username: 
+  globe:  # 旅行地图 - 读取source/travel/*.json后渲染
+    enable: false
+    title: 世界很大，慢慢走。
+    subtitle: 一些生活过、走过，和还想再去的地方。
+    data: data/my-travel.json
+    auto_rotate: true
+    initial_view: world
 
 # MathJax Support
 mathjax:

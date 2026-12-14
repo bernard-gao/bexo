@@ -22,5 +22,8 @@
       <% }); %>
     </section>
   </section>
+  <% if (theme.about.globe && theme.about.globe.enable) { %>
+    <%- partial('_partial/travel-globe') %>
+  <% } %>
   <% if (page.content) { %><article class="about-content markdown-content"><%- page.content %></article><% } %>
 </main>
