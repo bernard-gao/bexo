@@ -1,4 +1,4 @@
-theme_name: Bernard-Vexo
+theme_name: Bexo
 
 excerpt_link: Read more
 
@@ -79,7 +79,7 @@ ga:
   number: 12345678901234 # e.g. 12345678901234
 
 
-# These are defaults; use the site's _config.vexo.yml for overrides.
+# These are defaults; use the site's _config.bexo.yml for overrides.
 assets:
   settings: css/settings.css
   style: css/style.css
@@ -106,7 +106,7 @@ assets:
 
 links:
   hexo: https://hexo.io/
-  theme: https://github.com/bernard-gao/vexo
+  theme: https://github.com/bernard-gao/bexo
   icp: https://beian.miit.gov.cn/
   ga: https://www.beian.gov.cn/portal/registerSystemInfo
   github_api: https://api.github.com/
