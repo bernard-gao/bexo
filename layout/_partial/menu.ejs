@@ -1,0 +1,8 @@
+<% vexo_menu().forEach(item => { %>
+  <li class="<%= mobile ? 'menu-item' : 'list-item' %>">
+    <a href="<%= item.href %>" class="<%= mobile ? 'menu-link' : 'item-link' %><%= item.active ? (mobile ? ' mobile-active' : ' active') : '' %>"<% if (item.active) { %> aria-current="page"<% } %>><%= item.name %></a>
+  </li>
+<% }); %>
+<% if (theme.local_search.enable) { %>
+  <li class="<%= mobile ? 'menu-item' : 'list-item' %>"><button class="popup-trigger" type="button" aria-label="Search"><i class="fa fa-search" aria-hidden="true"></i></button></li>
+<% } %>

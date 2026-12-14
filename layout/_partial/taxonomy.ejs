@@ -1,0 +1,16 @@
+<main class="app-body">
+  <div id="<%= kind %>-cloud" class="taxonomy-cloud">
+    <% items.forEach((item, index) => { %>
+      <a class="taxonomy-chip chip-<%= index % 3 %>" href="#<%= encodeURIComponent(kind + '-' + item.name) %>"><%= item.name %></a>
+    <% }); %>
+  </div>
+  <% if (!items.length) { %><p class="empty-state">No <%= kind === 'tag' ? 'tags' : 'categories' %> yet.</p><% } %>
+  <% items.forEach(item => { %>
+    <section class="taxonomy-list">
+      <h3 class="taxonomy-name" id="<%= kind + '-' + item.name %>"><%= item.name %></h3>
+      <ul class="taxonomy-preview">
+        <% item.posts.sort('-date').each(post => { %><li><a href="<%= url_for(post.path) %>"><%= post.title || 'Untitled' %></a></li><% }); %>
+      </ul>
+    </section>
+  <% }); %>
+</main>

@@ -1,0 +1,5 @@
+<div id="article-banner" data-banner="<%= banner ? url_for(banner) : '' %>" data-seed="<%= page.permalink || url_for(page.path || '') %>">
+  <h2><%= title %></h2>
+  <% if (subtitle) { %><p class="post-date"><%= subtitle %></p><% } %>
+  <% if (arrow) { %><div class="arrow-down"><button type="button" aria-label="Read article"></button></div><% } %>
+</div>

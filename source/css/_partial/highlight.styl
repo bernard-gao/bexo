@@ -1,0 +1,29 @@
+// Hexo's build-time highlighting is the only highlighter. Support both its
+// default token names and highlight.hljs: true, without client-side rewriting.
+.markdown-content figure.highlight, .article-summary figure.highlight
+  table
+    border-collapse: collapse
+  pre
+    margin: 0
+    padding: 12px 0
+    line-height: 1.6
+    overflow: visible
+  .gutter
+    color: color-gray
+    padding-right: 16px
+    user-select: none
+    vertical-align: top
+  .code
+    vertical-align: top
+  .comment, .quote, .hljs-comment, .hljs-quote
+    color: var(--color-syntax-comment)
+  .keyword, .selector-tag, .hljs-keyword, .hljs-selector-tag
+    color: var(--color-syntax-keyword)
+  .string, .regexp, .hljs-string, .hljs-regexp
+    color: var(--color-syntax-string)
+  .number, .literal, .hljs-number, .hljs-literal
+    color: var(--color-syntax-number)
+  .title, .attr, .built_in, .hljs-title, .hljs-attr, .hljs-built_in
+    color: var(--color-syntax-title)
+  .name, .tag, .hljs-name, .hljs-tag
+    color: var(--color-syntax-tag)

@@ -1,0 +1,19 @@
+<% if (theme.donate) { %>
+  <div class="money-like">
+    <button class="reward-btn" type="button" aria-expanded="false">赏</button>
+    <div class="money-code" hidden>
+      <span class="alipay-code"><span class="code-image"></span><b>使用支付宝打赏</b></span>
+      <span class="wechat-code"><span class="code-image"></span><b>使用微信打赏</b></span>
+    </div>
+    <p class="notice">若你觉得我的文章对你有帮助，欢迎打赏</p>
+  </div>
+<% } %>
+<% if (theme.qrcode) { %>
+  <div class="qrcode"><canvas id="share-qrcode"></canvas><p class="notice">扫描二维码，分享此文章</p></div>
+<% } %>
+<% if (page.comments !== false) { %>
+  <% if (theme.comment === 'utterances') { %><div id="utterances"></div><% } %>
+  <% if (theme.comment === 'gitment') { %><div id="comments"></div><% } %>
+  <% if (theme.comment === 'uyan') { %><div id="uyan_frame"></div><% } %>
+  <% if (theme.comment === 'disqus') { %><div id="disqus_thread"></div><% } %>
+<% } %>

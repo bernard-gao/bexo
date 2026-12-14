@@ -1,0 +1,6 @@
+<script id="vexo-config" type="application/json"><%- vexo_json(vexo_config()) %></script>
+<script defer src="<%= vexo_asset('script') %>"></script>
+<% if (vexo_math_enabled() || theme.google_analytics || theme.baidu_id || (theme.comment && page.comments !== false) || theme.qrcode || page.layout === 'project') { %>
+  <script defer src="<%= vexo_asset('integrations') %>"></script>
+<% } %>
+<% if (theme.local_search.enable) { %><script defer src="<%= vexo_asset('local_search') %>"></script><% } %>
