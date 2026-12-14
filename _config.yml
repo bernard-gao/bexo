@@ -1,12 +1,14 @@
+theme_name: Bernard-Vexo
+
 excerpt_link: Read more
 
 menu:
   Home: /
-#  Series: /series/
-#  Tags: /tags/
-#  Archives: /archives/
-#  Projects: /project/
-#  About: /about/
+  # Series: /series/
+  # Tags: /tags/
+  # Archives: /archives/
+  # Projects: /project/
+  # About: /about/
 
 # highlight
 # highlight:
@@ -45,11 +47,11 @@ disqus_shortname:
 
 about: 
   banner: ""
-  avatar: https://avatars.githubusercontent.com/u/193553060?s=96&v=4
-  description: "I am bernard-gao, an algorithm engineer with previous experience at ByteDance and Alibaba, currently working as an independent developer in the field of LLMs."
+  avatar: css/images/logo.png # https://avatars.githubusercontent.com/u/193553060?s=96&v=4
+  description: # "Somthing about you"
   weibo_username: 
   twitter_username: 
-  github_username: bernard-gao
+  github_username:
   zhihu_username: 
   douban_username: 
   linkedin_username: 
@@ -85,7 +87,7 @@ assets:
   integrations: js/integrations.js
   local_search: js/local-search.js
   font: fonts/SourceSansPro.ttf
-  logo: css/images/logo.png
+  logo: css/images/logo.png # 替换logo
   top: css/images/top.png
   catalog: css/images/catalog.png
   error_image: css/images/error_icon.png
@@ -104,7 +106,7 @@ assets:
 
 links:
   hexo: https://hexo.io/
-  theme: https://github.com/bernard-gao
+  theme: https://github.com/bernard-gao/vexo
   icp: https://beian.miit.gov.cn/
   ga: https://www.beian.gov.cn/portal/registerSystemInfo
   github_api: https://api.github.com/
@@ -119,8 +121,8 @@ links:
     zhihu: https://www.zhihu.com/people/
     douban: https://www.douban.com/people/
 
-footer:
-  theme_name: Bernard
+# footer:
+  
 
 # Semantic light-palette tokens; dark mode is not enabled in this revision.
 colors:
@@ -164,6 +166,10 @@ colors:
   syntax-number: '#f5871f'
   syntax-title: '#4271ae'
   syntax-tag: '#c82829'
+  toc-text: '#4b5563'
+  toc-active: '#13697a'
+  toc-hover-background: '#f0f5f6'
+  toc-active-background: '#e6f2f4'
   social-weibo: '#e6162d'
   social-github: '#333333'
   social-linkedin: '#0077b5'

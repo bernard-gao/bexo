@@ -78,11 +78,12 @@
   window.addEventListener('scroll', () => {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => { syncHeader(); scheduled = false; });
+    requestAnimationFrame(() => { syncHeader(); syncToc(); scheduled = false; });
   }, { passive: true });
   window.addEventListener('resize', () => {
     if (menuOpen && getComputedStyle(menu).display === 'none') toggleMenu(false);
     syncHeader();
+    syncToc();
   });
   syncHeader();
   if (topButton) topButton.addEventListener('click', () => window.scrollTo({ top: 0, behavior: behavior() }));
@@ -110,6 +111,47 @@
     if (tocLinks[index]) tocLinks[index].setAttribute('href', href);
   });
 
+  const tocNav = document.querySelector('.toc-nav');
+  const tocSidebar = document.querySelector('.catalog-container');
+  const tocEntries = headings.map((heading, index) => ({ heading, link: tocLinks[index] }))
+    .filter(entry => entry.link);
+  let currentTocLink = null;
+  let tocClickY = null;
+  function setCurrentTocLink(link) {
+    if (link === currentTocLink) return;
+    if (currentTocLink) currentTocLink.removeAttribute('aria-current');
+    currentTocLink = link;
+    currentTocLink.setAttribute('aria-current', 'location');
+  }
+  function syncToc() {
+    if (!tocNav || !tocSidebar || !tocEntries.length || getComputedStyle(tocSidebar).display === 'none') return;
+    // Keep a clicked item selected (even near the page bottom), without moving
+    // the directory. Resume scroll tracking only when the article moves again.
+    if (tocClickY !== null) {
+      if (Math.abs(scrollY - tocClickY) < 1) return;
+      tocClickY = null;
+    }
+    const readingLine = (header ? header.offsetHeight : 0) + 8;
+    let current = tocEntries[0];
+    for (const entry of tocEntries) {
+      if (entry.heading.getBoundingClientRect().top > readingLine + 1) break;
+      current = entry;
+    }
+    const root = document.scrollingElement || document.documentElement;
+    // The last section may be too short to reach the reading line.
+    if (root.scrollHeight > innerHeight && scrollY + innerHeight >= root.scrollHeight - 2) {
+      current = tocEntries[tocEntries.length - 1];
+    }
+    setCurrentTocLink(current.link);
+    // Only move the directory's own scroll area, never the article or focus.
+    const linkRect = currentTocLink.getBoundingClientRect();
+    const navRect = tocNav.getBoundingClientRect();
+    if (linkRect.top < navRect.top) tocNav.scrollTop -= Math.ceil(navRect.top - linkRect.top) + 1;
+    else if (linkRect.bottom > navRect.bottom) tocNav.scrollTop += Math.ceil(linkRect.bottom - navRect.bottom) + 1;
+  }
+  syncToc();
+  if (document.fonts) document.fonts.ready.then(syncToc);
+
   function hashTarget(hash) {
     if (!hash || hash[0] !== '#' || hash.length < 2) return null;
     try { return document.getElementById(decodeURIComponent(hash.slice(1))); }
@@ -125,11 +167,29 @@
     const anchor = event.target.closest('.toc-nav a, .taxonomy-cloud a, .headerlink');
     if (!anchor || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
     const hash = anchor.getAttribute('href');
-    if (scrollToHash(hash)) { event.preventDefault(); history.pushState(null, '', hash); }
+    const isTocLink = tocLinks.includes(anchor);
+    if (scrollToHash(hash, !isTocLink)) {
+      event.preventDefault();
+      if (isTocLink) {
+        setCurrentTocLink(anchor);
+        tocClickY = scrollY;
+      } else {
+        tocClickY = null;
+      }
+      if (location.hash !== hash) history.pushState(null, '', hash);
+    }
   });
-  window.addEventListener('hashchange', () => scrollToHash(location.hash, false));
-  window.addEventListener('popstate', () => scrollToHash(location.hash, false));
-  window.addEventListener('load', () => scrollToHash(location.hash, false), { once: true });
+  function restoreHash() {
+    tocClickY = null;
+    scrollToHash(location.hash, false);
+    syncToc();
+  }
+  window.addEventListener('hashchange', restoreHash);
+  window.addEventListener('popstate', restoreHash);
+  window.addEventListener('load', () => {
+    if (tocClickY === null) scrollToHash(location.hash, false);
+    syncToc();
+  }, { once: true });
   if (location.hash) scrollToHash(location.hash, false);
 
   const arrow = document.querySelector('.arrow-down button');

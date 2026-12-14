@@ -3,10 +3,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="<%= page.description || config.description || '' %>">
   <meta name="keywords" content="<%= Array.isArray(config.keywords) ? config.keywords.join(', ') : (config.keywords || '') %>">
-  <% if (config.favicon || theme.favicon) { %>
-    <link rel="icon" href="<%= url_for(config.favicon || theme.favicon) %>">
-  <% } else { %>
-    <link rel="icon" href="<%= vexo_asset('logo') %>">
+  <% const favicon = vexo_asset('favicon') || vexo_asset('logo'); %>
+  <% if (favicon) { %>
+    <link rel="icon" href="<%= favicon %>">
   <% } %>
   <title><%= page.title ? page.title + ' | ' + config.title : config.title %></title>
   <% if (theme.assets.font_awesome) { %>

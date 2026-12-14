@@ -1,21 +1,40 @@
+// Theme-owned typography/layout, defined once here rather than in user config.
+// Keep only the palette configurable through colors.toc-*.
+toc-font-family = 'Source Sans Pro', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif
+toc-font-size = 0.875rem
+toc-title-size = 1rem
+toc-line-height = 1.65
+toc-font-weight = 400
+toc-emphasis-weight = 600
+toc-indent = 0.8125rem
+toc-item-padding = 0.1875rem
+toc-width = 280px
+toc-gutter = 30px
+
 .catalog-container
   display: block
-  margin-left: 30px
-  flex-basis: 280px
-  -webkit-flex-basis: 280px
+  margin-left: toc-gutter
+  flex-basis: toc-width
   flex-shrink: 0
-  -webkit-flex-shrink: 0
   @media m-pad
     display: none
   .toc-main
+    font-family: toc-font-family
+    font-size: toc-font-size
+    font-weight: toc-font-weight
+    color: var(--color-toc-text)
     position: sticky
     top: var(--header-height, 72px)
-    padding-left: 30px
+    padding-left: toc-gutter
     border-left: 1px solid color-border
-    width: 280px
+    width: toc-width
     box-sizing: border-box
     .toc-title
-      font-size: 1.2em
+      display: block
+      font-size: toc-title-size
+      font-weight: toc-emphasis-weight
+      line-height: toc-line-height
+      color: color-dark
       position: relative
       padding-left: 28px
       &:before
@@ -29,13 +48,36 @@
         background-size: contain
     .toc-nav
       padding: 0
-      margin-top: 1em
-      overflow-y: scroll
+      margin-top: 1rem
+      overflow-y: auto
       max-height: calc(100vh - 160px)
+      scrollbar-width: thin
+      scrollbar-color: color-border transparent
       &::-webkit-scrollbar
-        display: none
+        width: 6px
+      &::-webkit-scrollbar-thumb
+        background: color-border
+        border-radius: 3px
+      a
+        display: block
+        padding: toc-item-padding .5rem
+        border-inline-start: 2px solid transparent
+        border-radius: 3px
+        color: var(--color-toc-text)
+        line-height: toc-line-height
+        overflow-wrap: anywhere
+        transition: color .15s, background-color .15s
+        &:hover
+          color: var(--color-toc-active)
+          background: var(--color-toc-hover-background)
+        &[aria-current='location']
+          font-weight: toc-emphasis-weight
+          color: var(--color-toc-active)
+          background: var(--color-toc-active-background)
+          border-inline-start-color: var(--color-toc-active)
     ol
-      padding-left: 20px
+      margin: 0
+      padding-inline-start: toc-indent
     li
       list-style-type: none
-      line-height: 1.5
+      line-height: toc-line-height

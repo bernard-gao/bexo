@@ -1,6 +1,6 @@
 <aside class="catalog-container" aria-label="Table of contents">
   <div class="toc-main">
     <strong class="toc-title">Catalog</strong>
-    <%- toc(page.content, { class: 'toc-nav', list_number: false }) || '<p>No headings</p>' %>
+    <nav aria-label="Article sections"><%- toc(page.content, { class: 'toc-nav', list_number: false }) || '<p>No headings</p>' %></nav>
   </div>
 </aside>
