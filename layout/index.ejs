@@ -2,9 +2,9 @@
   <% page.posts.each(function(post) { %>
     <article class="article-card">
       <h2 class="article-head">
-        <a href="<%- url_for(post.path) %>"><%- post.title %></a>
+        <a href="<%- url_for(post.path) %>"><%= post.title || 'Untitled' %></a>
       </h2>
-      <p class="article-date"><%- date(post.date, "LL") %></p>
+      <p class="article-date"><%- date(post.date) %></p>
       <% if (post.tags && post.tags.length) { %>
         <%- partial('_partial/tag', { tags: post.tags }) %>
       <% } %>

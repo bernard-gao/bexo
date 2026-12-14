@@ -7,10 +7,9 @@
   -webkit-flex-shrink: 0
   @media m-pad
     display: none
-  .fixed-toc
-    position: fixed
-    top: 90px
   .toc-main
+    position: sticky
+    top: var(--header-height, 72px)
     padding-left: 30px
     border-left: 1px solid color-border
     width: 280px
@@ -26,13 +25,13 @@
         height: 22px
         left: 0
         top: 2px
-        background: url(catalog-url) no-repeat
+        background: catalog-url no-repeat
         background-size: contain
     .toc-nav
       padding: 0
       margin-top: 1em
       overflow-y: scroll
-      max-height: 480px
+      max-height: calc(100vh - 160px)
       &::-webkit-scrollbar
         display: none
     ol

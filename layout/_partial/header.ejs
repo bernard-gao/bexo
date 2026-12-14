@@ -1,43 +1,19 @@
 <header class="header fixed-header">
   <div class="header-container">
-    <a class="home-link" href="<%- url_for() %>">
-      <div class="logo"></div>
-      <span><%- config.title %></span>
+    <a class="home-link" href="<%= url_for() %>">
+      <div class="logo" aria-hidden="true"></div><span><%= config.title %></span>
     </a>
-    <ul class="right-list">
-      <% for(name in theme.menu) { %>
-        <li class="list-item">
-          <% if (url_for(theme.menu[name]) == '/' + path.replace('/index.html', '') || (url_for(theme.menu[name]) == '/' && is_home())) { %>
-            <a href="<%- url_for(theme.menu[name]) %>" class="item-link active"><%- name %></a>
-          <% } else { %>
-            <a href="<%- url_for(theme.menu[name]) %>" class="item-link"><%- name %></a>
-          <% } %>
-        </li>
-      <% } %>
-      <% if (theme.local_search.enable == true) { %>
-        <%- partial('_partial/search/localsearch_button.ejs') %>
-      <% } %>
-    </ul>
-    <div class="menu">
-      <span class="icon-bar"></span>
-      <span class="icon-bar"></span>
-      <span class="icon-bar"></span>
-    </div>
-    <div class="menu-mask">
-      <ul class="menu-list">
-        <% for(name in theme.menu) { %>
-          <li class="menu-item">
-            <% if (url_for(theme.menu[name]) == '/' + path.replace('/index.html', '') || (url_for(theme.menu[name]) == '/' && is_home())) { %>
-              <a href="<%- url_for(theme.menu[name]) %>" class="menu-link mobile-active"><%- name %></a>
-            <% } else { %>
-              <a href="<%- url_for(theme.menu[name]) %>" class="menu-link"><%- name %></a>
-            <% } %>
-          </li>
-        <% } %>
-      </ul>
-    </div>
-    <% if (theme.local_search.enable == true) { %>
-      <%- partial('_partial/search/localsearch_view.ejs') %>
+    <nav aria-label="Main navigation">
+      <ul class="right-list"><%- partial('_partial/menu', { mobile: false }) %></ul>
+      <button class="menu" type="button" aria-label="Toggle navigation" aria-controls="mobile-menu" aria-expanded="false">
+        <span class="icon-bar"></span><span class="icon-bar"></span><span class="icon-bar"></span>
+      </button>
+      <div class="menu-mask" id="mobile-menu" inert>
+        <ul class="menu-list"><%- partial('_partial/menu', { mobile: true }) %></ul>
+      </div>
+    </nav>
+    <% if (theme.local_search.enable) { %>
+      <%- partial('_partial/search/localsearch_view') %>
     <% } %>
   </div>
 </header>

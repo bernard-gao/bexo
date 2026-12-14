@@ -1,7 +1,4 @@
 @import "_config"
-@font-face
-  font-family: 'Source Sans Pro'
-  src: url('../fonts/SourceSansPro.ttf')
 
 ::selection
   background: color-primary
@@ -11,10 +8,12 @@ body
   font-family: 'Source Sans Pro', 'Helvetica Neue', Arial, sans-serif
   -webkit-font-smoothing: antialiased
   -moz-osx-font-smoothing: grayscale
-  -webkit-text-size-adjust: none
   position: relative
-  height: 100%
+  min-height: 100vh
+  display: flex
+  flex-direction: column
   margin: 0
+  background: var(--color-surface)
   color: color-dark
   font-size: 16px
   @media m-mobile
@@ -36,9 +35,6 @@ pre
 
 .flex-box
   display: flex
-  display: -ms-flexbox
-  display: -webkit-box
-  display: -webkit-flex
   transform: unset !important
 
 .wechat-share
@@ -50,13 +46,14 @@ pre
     height 400px
 
 .app-body
+  box-sizing: border-box
+  width: 100%
+  min-width: 0
   padding: 2em 1em
   margin: 0 auto
   height: 100%
-  max-width: 980px
+  max-width: 1012px
   position: relative
-  opacity: 0
-  transform: translateY(-20px)
   transition: all 0.4s
 
 .hljs
@@ -118,6 +115,7 @@ h2.article-head
   padding: 100px 20px 25px 20px
   text-align: center
   position: relative
+  background-color: color-primary
   background-repeat: no-repeat
   background-position: center
   background-size: cover
@@ -128,27 +126,24 @@ h2.article-head
     font-size: 2.2em
     color: color-white
     text-shadow: 0 0 40px color-dark
-    opacity: 0
-    transform: translateY(-20px)
     transition: all 0.4s
     @media m-mobile
       font-size: 2em
   .post-date
     margin: 10px 0 20px 0
     color: color-white
-    opacity: 0
-    transform: translateY(-20px)
     transition: all 0.4s
     transition-delay: 0.05s
   .arrow-down
     display: flex
     width: 100%
     justify-content: center
-    opacity: 0
-    transform: translateY(-20px)
     transition: all 0.4s
     transition-delay: 0.1s
-    a
+    button
+      background: transparent
+      border: none
+      padding: 0
       z-index: 4
       display: block
       width: 25px
@@ -164,10 +159,11 @@ h2.article-head
 
 .post-article
   margin-top: 0
-  width: 100%
-  display: inline-grid
+  flex: 1
+  min-width: 0
 
 .money-like
+  position: relative
   padding: 2em 0 3em
   .reward-btn
     cursor: pointer
@@ -182,14 +178,13 @@ h2.article-head
     text-align: center
     vertical-align: middle
     color: color-white
-    border: 1px solid #f1b60e
+    border: 1px solid var(--color-reward-border)
     border-radius: 50%
-    background: linear-gradient(to bottom, #fccd60 0, #fbae12 100%, #2989d8 100%, #207cca 100%)
+    background: linear-gradient(to bottom, var(--color-reward-start), var(--color-reward-end))
   .money-code
     position: absolute
     top: -7em
     left: 50%
-    display: none
     width: 10.5em
     height: 5.5em
     margin-left: -5.9em
@@ -204,7 +199,7 @@ h2.article-head
     .alipay-code
       float: left
       .code-image
-        background-image: url(alipay-url)
+        background-image: alipay-url
         background-size: contain
         background-repeat: no-repeat
         width: 4.5em
@@ -212,7 +207,7 @@ h2.article-head
     .wechat-code
       float: right
       .code-image
-        background-image: url(wechat-url)
+        background-image: wechat-url
         background-size: contain
         background-repeat: no-repeat
         width: 4.5em
@@ -248,21 +243,31 @@ h2.article-head
 
 .image-view-wrap
   position: fixed
-  top: 0
-  left: 0
-  bottom: 0
-  right: 0
-  z-index: 1000
-  transition: all 0.3s ease-in-out
-  .image-view-inner
-    position: relative
+  inset: 0
+  margin: auto
+  border: none
+  padding: 0
+  background: transparent
+  max-width: 95vw
+  max-height: 95vh
+  overflow: visible
+  &::backdrop
+    background: var(--color-overlay)
   img
     display: block
-    margin: 0 auto
+    height: auto
+    max-width: 95vw
+    max-height: 90vh
+    object-fit: contain
     cursor: zoom-out
-    transition: all 0.3s ease-in-out
-.wrap-active
-  background-color: rgba(255, 255, 255, .9)
+.image-view-close
+  position: absolute
+  top: 0
+  right: 0
+  font-size: 2em
+  border: none
+  background: var(--color-surface)
+  color: color-dark
 
 .scroll-top
   cursor: pointer
@@ -274,13 +279,14 @@ h2.article-head
   width: 40px
   height: 40px
   padding: 5px
+  border: none
   background-color: color-primary
   border-radius: 20px
   transform: translate(80px, 0)
   transition: all .3s ease
-  box-shadow: 0 0 3px 0 rgba(0,0,0,.12), 0 3px 3px 0 rgba(0,0,0,.24)
+  box-shadow: 0 0 3px 0 var(--color-button-shadow), 0 3px 3px 0 var(--color-strong-shadow)
   .arrow-icon
-    background-image: url(arrow-url)
+    background-image: arrow-url
     width: 30px
     height: 30px
     display: block
@@ -302,11 +308,39 @@ h2.article-head
 @import "_partial/footer"
 @import "_partial/pager"
 @import "_partial/markdown"
-@import "_partial/tags"
-@import "_partial/categories"
+@import "_partial/taxonomy"
+@import "_partial/highlight"
 @import "_partial/archive"
 @import "_partial/about"
 @import "_partial/project"
 @import "_partial/catalog"
 @import "_partial/nav"
 @import "_partial/search"
+button
+  font: inherit
+  cursor: pointer
+[hidden]
+  display: none !important
+a:focus-visible, button:focus-visible, input:focus-visible
+  outline: 2px solid color-primary
+  outline-offset: 3px
+.markdown-content h1, .markdown-content h2, .markdown-content h3, .markdown-content h4, .markdown-content h5, .markdown-content h6, .taxonomy-name, .post-article
+  scroll-margin-top: var(--header-height, 72px)
+.markdown-content .headerlink
+  display: inline-block
+  width: .8em
+  margin-left: -.8em
+  &::before
+    content: '#'
+    opacity: 0
+  &:focus-visible::before
+    opacity: 1
+.markdown-content h1:hover .headerlink::before, .markdown-content h2:hover .headerlink::before, .markdown-content h3:hover .headerlink::before
+  opacity: 1
+.empty-state
+  text-align: center
+  color: color-gray
+@media (prefers-reduced-motion: reduce)
+  *, *::before, *::after
+    animation: none !important
+    transition: none !important

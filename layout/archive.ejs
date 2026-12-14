@@ -1,27 +1,11 @@
-<div id="article-banner">
-  <h2>Archives</h2>
-  <p class="post-date">Archives</p>
-</div>
+<%- partial('_partial/banner', { title: page.tag || page.category || 'Archives', subtitle: page.year ? [page.year, page.month].filter(Boolean).join(' / ') : '', banner: page.banner, arrow: false }) %>
 <main class="app-body" id="archives">
-  <% let years = {}; %>
-  <%
-    site.posts.each(post => {
-      const y = post.date.year();
-      if (!years[y]) {
-        years[y] = [];
-      }
-      years[y].push(post);
-    })
-  %>
-  <% for (let year of Object.keys(years).reverse()) { %>
-    <%- partial('_partial/archive', { year: year, posts: years[year].reverse() }) %>
-  <% } %>
+  <% const years = new Map(); %>
+  <% page.posts.sort('-date').each(post => {
+    const year = post.date.year();
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push(post);
+  }); %>
+  <% for (const [year, posts] of years) { %><%- partial('_partial/archive', { year, posts }) %><% } %>
+  <% if (page.total > 1) { %><%- partial('_partial/pager') %><% } %>
 </main>
-
-<script>
-  (function () {
-    var url = '<%= config.url %>/<%= page.path %>';
-    $('#article-banner').geopattern(url);
-    $('.header').removeClass('fixed-header');
-  })();
-</script>

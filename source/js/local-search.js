@@ -1,278 +1,103 @@
-/* global CONFIG */
+(function() {
+  'use strict';
 
-document.addEventListener('DOMContentLoaded', () => {
-  // Popup Window
-  let isfetched = false;
-  let datas;
-  let isXml = true;
-  // Search DB path
-  let searchPath = "/search.xml"; //CONFIG.search.path
-  if (searchPath.length === 0) {
-    searchPath = 'search.xml';
-  } else if (searchPath.endsWith('json')) {
-    isXml = false;
-  }
+  const overlay = document.querySelector('.search-pop-overlay');
   const input = document.querySelector('.search-input');
-  const resultContent = document.getElementById('search-result');
+  const results = document.getElementById('search-result');
+  if (!overlay || !input || !results || !window.Vexo) return;
+  const { searchPath } = window.Vexo.config;
+  let data;
+  let pending;
+  let opener;
+  let previousOverflow;
 
-  const getIndexByWord = (word, text, caseSensitive) => {
-    if (false) { // CONFIG.localsearch.unescape = false
-      let div = document.createElement('div');
-      div.innerText = word;
-      word = div.innerHTML;
-    }
-    let wordLen = word.length;
-    if (wordLen === 0) return [];
-    let startPosition = 0;
-    let position = [];
-    let index = [];
-    if (!caseSensitive) {
-      text = text.toLowerCase();
-      word = word.toLowerCase();
-    }
-    while ((position = text.indexOf(word, startPosition)) > -1) {
-      index.push({ position, word });
-      startPosition = position + wordLen;
-    }
-    return index;
-  };
-
-  // Merge hits into slices
-  const mergeIntoSlice = (start, end, index, searchText) => {
-    let item = index[index.length - 1];
-    let { position, word } = item;
-    let hits = [];
-    let searchTextCountInSlice = 0;
-    while (position + word.length <= end && index.length !== 0) {
-      if (word === searchText) {
-        searchTextCountInSlice++;
-      }
-      hits.push({
-        position,
-        length: word.length
-      });
-      let wordEnd = position + word.length;
-
-      // Move to next position of hit
-      index.pop();
-      while (index.length !== 0) {
-        item = index[index.length - 1];
-        position = item.position;
-        word = item.word;
-        if (wordEnd > position) {
-          index.pop();
-        } else {
-          break;
-        }
-      }
-    }
-    return {
-      hits,
-      start,
-      end,
-      searchTextCount: searchTextCountInSlice
-    };
-  };
-
-  // Highlight title and content
-  const highlightKeyword = (text, slice) => {
-    let result = '';
-    let prevEnd = slice.start;
-    slice.hits.forEach(hit => {
-      result += text.substring(prevEnd, hit.position);
-      let end = hit.position + hit.length;
-      result += `<b class="search-keyword">${text.substring(hit.position, end)}</b>`;
-      prevEnd = end;
-    });
-    result += text.substring(prevEnd, slice.end);
-    return result;
-  };
-
-  const inputEventFunction = () => {
-    if (!isfetched) return;
-    let searchText = input.value.trim().toLowerCase();
-    let keywords = searchText.split(/[-\s]+/);
-    if (keywords.length > 1) {
-      keywords.push(searchText);
-    }
-    let resultItems = [];
-    if (searchText.length > 0) {
-      // Perform local searching
-      datas.forEach(({ title, content, url }) => {
-        let titleInLowerCase = title.toLowerCase();
-        let contentInLowerCase = content.toLowerCase();
-        let indexOfTitle = [];
-        let indexOfContent = [];
-        let searchTextCount = 0;
-        keywords.forEach(keyword => {
-          indexOfTitle = indexOfTitle.concat(getIndexByWord(keyword, titleInLowerCase, false));
-          indexOfContent = indexOfContent.concat(getIndexByWord(keyword, contentInLowerCase, false));
-        });
-
-        // Show search results
-        if (indexOfTitle.length > 0 || indexOfContent.length > 0) {
-          let hitCount = indexOfTitle.length + indexOfContent.length;
-          // Sort index by position of keyword
-          [indexOfTitle, indexOfContent].forEach(index => {
-            index.sort((itemLeft, itemRight) => {
-              if (itemRight.position !== itemLeft.position) {
-                return itemRight.position - itemLeft.position;
-              }
-              return itemLeft.word.length - itemRight.word.length;
-            });
-          });
-
-          let slicesOfTitle = [];
-          if (indexOfTitle.length !== 0) {
-            let tmp = mergeIntoSlice(0, title.length, indexOfTitle, searchText);
-            searchTextCount += tmp.searchTextCountInSlice;
-            slicesOfTitle.push(tmp);
-          }
-
-          let slicesOfContent = [];
-          while (indexOfContent.length !== 0) {
-            let item = indexOfContent[indexOfContent.length - 1];
-            let { position, word } = item;
-            // Cut out 100 characters
-            let start = position - 20;
-            let end = position + 80;
-            if (start < 0) {
-              start = 0;
-            }
-            if (end < position + word.length) {
-              end = position + word.length;
-            }
-            if (end > content.length) {
-              end = content.length;
-            }
-            let tmp = mergeIntoSlice(start, end, indexOfContent, searchText);
-            searchTextCount += tmp.searchTextCountInSlice;
-            slicesOfContent.push(tmp);
-          }
-
-          // Sort slices in content by search text's count and hits' count
-          slicesOfContent.sort((sliceLeft, sliceRight) => {
-            if (sliceLeft.searchTextCount !== sliceRight.searchTextCount) {
-              return sliceRight.searchTextCount - sliceLeft.searchTextCount;
-            } else if (sliceLeft.hits.length !== sliceRight.hits.length) {
-              return sliceRight.hits.length - sliceLeft.hits.length;
-            }
-            return sliceLeft.start - sliceRight.start;
-          });
-
-          // Select top N slices in content
-          let upperBound = parseInt(1, 10); // CONFIG.localsearch.top_n_per_article: 1
-          if (upperBound >= 0) {
-            slicesOfContent = slicesOfContent.slice(0, upperBound);
-          }
-
-          let resultItem = '';
-
-          if (slicesOfTitle.length !== 0) {
-            resultItem += `<li class="search-result-element"><a href="${url}" class="search-result-title">${highlightKeyword(title, slicesOfTitle[0])}</a>`;
-          } else {
-            resultItem += `<li class="search-result-element"><a href="${url}" class="search-result-title">${title}</a>`;
-          }
-
-          slicesOfContent.forEach(slice => {
-            resultItem += `<a href="${url}"><p class="search-result">${highlightKeyword(content, slice)}...</p></a>`;
-          });
-
-          resultItem += '</li>';
-          resultItems.push({
-            item: resultItem,
-            id  : resultItems.length,
-            hitCount,
-            searchTextCount
-          });
-        }
-      });
-    }
-    if (keywords.length === 1 && keywords[0] === '') {
-      resultContent.innerHTML = '<div id="no-result"><i class="fa fa-search fa-5x"></i></div>';
-    } else if (resultItems.length === 0) {
-      resultContent.innerHTML = '<div id="no-result"><i class="far fa-frown fa-5x"></i></div>';
-    } else {
-      resultItems.sort((resultLeft, resultRight) => {
-        if (resultLeft.searchTextCount !== resultRight.searchTextCount) {
-          return resultRight.searchTextCount - resultLeft.searchTextCount;
-        } else if (resultLeft.hitCount !== resultRight.hitCount) {
-          return resultRight.hitCount - resultLeft.hitCount;
-        }
-        return resultRight.id - resultLeft.id;
-      });
-      resultContent.innerHTML = `<ul class="search-result-list">${resultItems.map(result => result.item).join('')}</ul>`;
-      window.pjax && window.pjax.refresh(resultContent);
-    }
-  };
-
-  const fetchData = () => {
-    fetch('' + searchPath) // CONFIG.root = ''
-      .then(response => response.text())
-      .then(res => {
-        // Get the contents from search data
-        isfetched = true;
-        datas = isXml ? [...new DOMParser().parseFromString(res, 'text/xml').querySelectorAll('entry')].map(element => {
-          return {
-            title  : element.querySelector('title').textContent,
-            content: element.querySelector('content').textContent,
-            url    : element.querySelector('url').textContent
-          };
-        }) : JSON.parse(res);
-        // Only match articles with not empty titles
-        datas = datas.filter(data => data.title).map(data => {
-          data.title = data.title.trim();
-          data.content = data.content ? data.content.trim().replace(/<[^>]+>/g, '') : '';
-          data.url = decodeURIComponent(data.url).replace(/\/{2,}/g, '/');
-          return data;
-        });
-        // Remove loading animation
-        document.getElementById('no-result').innerHTML = '<i class="fa fa-search fa-5x"></i>';
-        inputEventFunction();
-      });
-  };
-
-  if (false) { // CONFIG.localsearch.preload: false
-    fetchData();
+  function status(text) {
+    const message = document.createElement('p');
+    message.id = 'no-result';
+    message.textContent = text;
+    results.replaceChildren(message);
   }
-
-  if ('auto' === 'auto') { // CONFIG.localsearch.trigger: 'auto' / 'manual'
-    input.addEventListener('input', inputEventFunction);
-  } else {
-    document.querySelector('.search-icon').addEventListener('click', inputEventFunction);
-    input.addEventListener('keypress', event => {
-      if (event.key === 'Enter') {
-        inputEventFunction();
-      }
+  function render() {
+    if (!data) return;
+    const query = input.value.trim().toLowerCase();
+    if (!query) { status('Enter keywords to search.'); return; }
+    const words = query.split(/\s+/);
+    const matches = data.map(item => {
+      const text = (item.title + ' ' + item.content).toLowerCase();
+      return { ...item, score: words.filter(word => text.includes(word)).length };
+    }).filter(item => item.score).sort((a, b) => b.score - a.score);
+    const list = document.createElement('ul');
+    list.className = 'search-result-list';
+    matches.forEach(item => {
+      const link = document.createElement('a');
+      const url = new URL(item.url, location.href);
+      if (!['http:', 'https:'].includes(url.protocol)) return;
+      link.href = url.href;
+      link.className = 'search-result-title';
+      link.textContent = item.title;
+      const text = document.createElement('p');
+      text.className = 'search-result';
+      const position = Math.max(0, item.content.toLowerCase().indexOf(words[0]) - 20);
+      text.textContent = item.content.slice(position, position + 100) + '…';
+      const row = document.createElement('li');
+      row.className = 'search-result-element';
+      row.append(link, text);
+      list.append(row);
     });
+    if (!list.childElementCount) status('No results.');
+    else results.replaceChildren(list);
   }
-
-  // Handle and trigger popup window
-  document.querySelectorAll('.popup-trigger').forEach(element => {
-    element.addEventListener('click', () => {
-      document.body.style.overflow = 'hidden';
-      document.querySelector('.search-pop-overlay').classList.add('search-active');
-      input.focus();
-      if (!isfetched) fetchData();
-    });
+  async function fetchData() {
+    if (pending) return pending;
+    status('Loading search index…');
+    pending = fetch(searchPath, { signal: AbortSignal.timeout(10000) }).then(async response => {
+      if (!response.ok) throw new Error('Search index unavailable (' + response.status + ')');
+      if (/\.xml(?:\?|$)/i.test(searchPath)) {
+        const xml = new DOMParser().parseFromString(await response.text(), 'text/xml');
+        if (xml.querySelector('parsererror')) throw new Error('Invalid search XML');
+        return [...xml.querySelectorAll('entry')].map(entry => ({
+          title: entry.querySelector('title')?.textContent || '',
+          content: entry.querySelector('content')?.textContent || '',
+          url: entry.querySelector('url')?.textContent || ''
+        }));
+      }
+      return response.json();
+    }).then(items => {
+      if (!Array.isArray(items)) throw new Error('Invalid search index');
+      data = items.filter(item => item.title && item.url).map(item => {
+        const document = new DOMParser().parseFromString(item.content || '', 'text/html');
+        return { title: String(item.title), content: document.body.textContent, url: item.url };
+      });
+      render();
+    }).catch(error => status(error.message + '. Please retry.')).finally(() => { pending = null; });
+    return pending;
+  }
+  function close() {
+    if (!overlay.classList.contains('search-active')) return;
+    document.body.style.overflow = previousOverflow;
+    overlay.classList.remove('search-active');
+    overlay.inert = true;
+    opener?.focus();
+  }
+  document.querySelectorAll('.popup-trigger').forEach(trigger => trigger.addEventListener('click', () => {
+    opener = trigger;
+    previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    overlay.inert = false;
+    overlay.classList.add('search-active');
+    input.focus();
+    if (!data) fetchData();
+    else render();
+  }));
+  input.addEventListener('input', render);
+  overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
+  overlay.querySelector('.popup-btn-close').addEventListener('click', close);
+  overlay.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { close(); return; }
+    if (event.key !== 'Tab') return;
+    const focusable = [input, overlay.querySelector('.popup-btn-close'), ...results.querySelectorAll('a')];
+    const index = focusable.indexOf(document.activeElement);
+    if (event.shiftKey && index === 0) { event.preventDefault(); focusable.at(-1).focus(); }
+    else if (!event.shiftKey && index === focusable.length - 1) { event.preventDefault(); input.focus(); }
   });
-
-  // Monitor main search box
-  const onPopupClose = () => {
-    document.body.style.overflow = '';
-    document.querySelector('.search-pop-overlay').classList.remove('search-active');
-  };
-
-  document.querySelector('.search-pop-overlay').addEventListener('click', event => {
-    if (event.target === document.querySelector('.search-pop-overlay')) {
-      onPopupClose();
-    }
-  });
-  document.querySelector('.popup-btn-close').addEventListener('click', onPopupClose);
-  window.addEventListener('pjax:success', onPopupClose);
-  window.addEventListener('keyup', event => {
-    if (event.key === 'Escape') {
-      onPopupClose();
-    }
-  });
-});
+})();

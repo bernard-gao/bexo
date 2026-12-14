@@ -10,8 +10,8 @@
 
 .fixed-header
   position: fixed
-  background-color: rgba(255, 255, 255, 0.98)
-  box-shadow: 0 0 3px rgba(14, 14, 14, .26)
+  background-color: var(--color-header)
+  box-shadow: 0 0 3px var(--color-header-shadow)
   .home-link
     color: color-primary
   .menu .icon-bar
@@ -30,7 +30,7 @@
     position: relative
 
 .logo
-  background: url(logo-url)
+  background: logo-url
   background-size: contain
   width: 40px
   height: 40px
@@ -73,6 +73,9 @@
 .menu
   display: none
   float: right
+  padding: 0
+  border: none
+  background: transparent
   width: 24px
   height: 24px
   margin-top: 10px
@@ -95,7 +98,7 @@
   width: 100%
   overflow: hidden
   max-height: 0
-  background: rgba(255,255,255,0.98)
+  background: var(--color-header)
   -webkit-transition: max-height .2s ease
   transition: max-height .2s ease
   @media m-mobile

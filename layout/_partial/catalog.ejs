@@ -1,10 +1,6 @@
-<aside class="catalog-container">
+<aside class="catalog-container" aria-label="Table of contents">
   <div class="toc-main">
     <strong class="toc-title">Catalog</strong>
-    <% if (toc(page.content) !== ""){ %>
-      <%- toc(page.content, { "class": "toc-nav", "list_number": false }) %>
-    <% } else { %>
-      <ol class="nav"><%= __('none') %></ol>
-    <% } %>
+    <%- toc(page.content, { class: 'toc-nav', list_number: false }) || '<p>No headings</p>' %>
   </div>
 </aside>

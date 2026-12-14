@@ -12,15 +12,14 @@
     width: 100%
     height: 100%
     content: ''
-    background: url(escheres-url)
-    background-color: rgba(0, 0, 0, .05)
+    background: escheres-url
+    background-color: var(--color-subtle-scrim)
   @media m-mobile
     height: 250px
 .author
   margin-top: -50px
   width: 100%
   background: color-background
-  text-align: center
   padding: 0 1em 30px 1em
   box-sizing: border-box
   .head
@@ -28,32 +27,28 @@
     height: 100px
     border-radius: 50%
     padding: 3px
-    background: #fff
-    box-shadow: 0 0 5px #95a5a6
+    background: var(--color-surface)
+    box-shadow: 0 0 5px var(--color-avatar-shadow)
     position: relative
     margin: 0 auto
-    opacity: 0
-    transform: translateY(-20px)
     transition: all 0.4s
     img
       width: 100%
       height: 100%
       display: block
       border-radius: 50%
-  h3
+  .about-profile
+    text-align: center
+  .about-profile > h1
     font-size: 1.4em
-    opacity: 0
-    transform: translateY(-20px)
     transition: all 0.4s
     transition-delay: 0.05s
   .description
-    opacity: 0
-    transform: translateY(-20px)
+    max-width: 48rem
+    margin: 0 auto
     transition: all 0.4s
     transition-delay: 0.1s
   .share-icons
-    opacity: 0
-    transform: translateY(-20px)
     transition: all 0.4s
     transition-delay: 0.15s
     margin-top: 2em
@@ -65,14 +60,36 @@
         transition: opacity 0.2s
         opacity: .6
     .icon-weibo
-      color: #e6162d
+      color: var(--color-social-weibo)
     .icon-github
-      color: #333333
+      color: var(--color-social-github)
     .icon-linkedin
-      color: #0077B5
+      color: var(--color-social-linkedin)
     .icon-zhihu
-      color: #0767c8
+      color: var(--color-social-zhihu)
     .icon-twitter
-      color: #2aa9e0
+      color: var(--color-social-twitter)
     .icon-douban
-      color: #00B51D
+      color: var(--color-social-douban)
+
+// Long-form page content is not part of the centered author profile.
+.about-content
+  box-sizing: border-box
+  width: 100%
+  max-width: 48rem
+  margin: 2.5rem auto 0
+  padding-top: 1.5rem
+  border-top: 1px solid color-border
+  text-align: left
+  line-height: 1.8
+  overflow-wrap: break-word
+  > :first-child
+    margin-top: 0
+  p, li
+    line-height: 1.8
+  h2
+    margin: 1.5em 0 .6em
+  @media m-mobile
+    margin-top: 2rem
+    ul, ol
+      padding-left: 1.5em

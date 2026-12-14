@@ -1,22 +1,10 @@
-<div class="search-pop-overlay">
-    <div class="popup search-popup">
-        <div class="search-header">
-            <span class="search-icon">
-                <i class="fa fa-search"></i>
-            </span>
-            <div class="search-input-container">
-                <input autocomplete="off" autocapitalize="off"
-                    placeholder="Please enter your keyword(s) to search." spellcheck="false"
-                    type="search" class="search-input">
-            </div>
-            <span class="popup-btn-close">
-                <i class="fa fa-times-circle"></i>
-            </span>
-        </div>
-        <div id="search-result">
-            <div id="no-result">
-                <i class="fa fa-spinner fa-pulse fa-5x fa-fw"></i>
-            </div>
-        </div>
+<div class="search-pop-overlay" inert>
+  <div class="popup search-popup" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="search-header">
+      <span class="search-icon"><i class="fa fa-search" aria-hidden="true"></i></span>
+      <div class="search-input-container"><input aria-label="Search articles" autocomplete="off" placeholder="Please enter your keyword(s) to search." type="search" class="search-input"></div>
+      <button class="popup-btn-close" type="button" aria-label="Close search"><i class="fa fa-times-circle" aria-hidden="true"></i></button>
     </div>
+    <div id="search-result" aria-live="polite"><p id="no-result">Enter keywords to search.</p></div>
+  </div>
 </div>

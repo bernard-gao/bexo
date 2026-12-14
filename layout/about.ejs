@@ -1,80 +1,15 @@
-<div id="about-banner" style="background-image: url(<%- theme.about.banner %>)"></div>
-<div class="author">
-  <div class="head">
-    <img src="<%- theme.about.avatar %>" />
-  </div>
-  <h3><%- config.author %></h3>
-  <% if (typeof(theme.about.description) === 'object') { %>
-    <% for (var i in theme.about.description) { %>
-      <p class="description">
-        <%- theme.about.description[i] %>
-      </p>
-    <% } %>
-  <% } else { %>
-    <p class="description"><%- theme.about.description %></p>
-  <% } %>
-  <section class="share-icons">
-    <% if (theme.about.weibo_username) { %>
-      <a class="icon-weibo" href="http://weibo.com/<%- theme.about.weibo_username %>" target="_blank">
-        <span class="fa-stack fa-lg">
-          <i class="fa fa-circle fa-stack-2x"></i>
-          <i class="fa fa-weibo fa-stack-1x fa-inverse"></i>
-        </span>
-      </a>
-    <% } %>
-    <% if (theme.about.twitter_username) { %>
-      <a class="icon-twitter" href="https://twitter.com/<%- theme.about.twitter_username %>" target="_blank">
-        <span class="fa-stack fa-lg">
-          <i class="fa fa-circle fa-stack-2x"></i>
-          <i class="fa fa-twitter fa-stack-1x fa-inverse"></i>
-        </span>
-      </a>
-    <% } %>
-    <% if (theme.about.github_username) { %>
-      <a class="icon-github" href="https://github.com/<%- theme.about.github_username %>" target="_blank">
-        <span class="fa-stack fa-lg">
-          <i class="fa fa-circle fa-stack-2x"></i>
-          <i class="fa fa-github fa-stack-1x fa-inverse"></i>
-        </span>
-      </a>
-    <% } %>
-    <% if (theme.about.linkedin_username) { %>
-      <a class="icon-linkedin" href="https://www.linkedin.com/in/<%- theme.about.linkedin_username %>" target="_blank">
-        <span class="fa-stack fa-lg">
-          <i class="fa fa-circle fa-stack-2x"></i>
-          <i class="fa fa-linkedin fa-stack-1x fa-inverse"></i>
-        </span>
-      </a>
-    <% } %>
-    <% if (theme.about.zhihu_username) { %>
-      <a class="icon-zhihu" href="https://www.zhihu.com/people/<%- theme.about.zhihu_username %>" target="_blank">
-        <span class="fa-stack fa-lg">
-          <i class="fa fa-circle fa-stack-2x"></i>
-          <i class="fa fa-stack-1x fa-inverse">知</i>
-        </span>
-      </a>
-    <% } %>
-    <% if (theme.about.douban_username) { %>
-        <a class="icon-douban" href="https://www.douban.com/people/<%- theme.about.douban_username %>" target="_blank">
-            <span class="fa-stack fa-lg">
-                <i class="fa fa-circle fa-stack-2x"></i>
-                <i class="fa fa-stack-1x fa-inverse">豆</i>
-            </span>
-        </a>
-    <% } %>
+<div id="about-banner" data-banner="<%= theme.about.banner ? url_for(theme.about.banner) : '' %>"></div>
+<main class="author">
+  <section class="about-profile" aria-label="Author profile">
+    <div class="head"><img src="<%= url_for(theme.about.avatar) %>" alt="<%= config.author %>"></div>
+    <h1><%= config.author %></h1>
+    <% const descriptions = Array.isArray(theme.about.description) ? theme.about.description : [theme.about.description]; %>
+    <% descriptions.filter(Boolean).forEach(description => { %><p class="description"><%= description %></p><% }); %>
+    <section class="share-icons" aria-label="Social links">
+      <% vexo_social().forEach(item => { %>
+        <a class="icon-<%= item.name %>" href="<%= item.href %>" target="_blank" rel="noopener noreferrer" aria-label="<%= item.name %>"><span class="fa-stack fa-lg"><i class="fa fa-circle fa-stack-2x" aria-hidden="true"></i><% if (item.name === 'zhihu' || item.name === 'douban') { %><span class="fa fa-stack-1x fa-inverse"><%= item.name === 'zhihu' ? '知' : '豆' %></span><% } else { %><i class="fa fa-<%= item.name %> fa-stack-1x fa-inverse" aria-hidden="true"></i><% } %></span></a>
+      <% }); %>
+    </section>
   </section>
-</div>
-
-<script>
-  (function () {
-    $('.header').removeClass('fixed-header')
-    var windowH = $(window).height();
-    var author = $('.author')
-    var bodyH = author.offset().top + author[0].offsetHeight + 71;
-    if (bodyH < windowH) {
-      author.css({
-        'margin-bottom': windowH - bodyH
-      })
-    }
-  })();
-</script>
+  <% if (page.content) { %><article class="about-content markdown-content"><%- page.content %></article><% } %>
+</main>

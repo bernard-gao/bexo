@@ -1,10 +1,12 @@
 <!DOCTYPE html>
-<html>
+<html lang="<%= config.language || 'en' %>">
   <%- partial('_partial/head') %>
   <body>
+    <div class="wechat-share" aria-hidden="true"><img src="<%= vexo_asset('logo') %>" alt=""></div>
     <%- partial('_partial/header') %>
     <%- body %>
     <%- partial('_partial/top') %>
     <%- partial('_partial/footer') %>
+    <%- partial('_partial/scripts') %>
   </body>
 </html>

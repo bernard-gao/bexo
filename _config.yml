@@ -1,11 +1,7 @@
-author: yanm1ng # 作者
-description: yanm1ng's blog
-keyword: hexo-theme, vuejs
-
 excerpt_link: Read more
 
 menu:
- Home: /
+  Home: /
 #  Series: /series/
 #  Tags: /tags/
 #  Archives: /archives/
@@ -13,8 +9,8 @@ menu:
 #  About: /about/
 
 # highlight
-highlight:
-  tomorrow
+# highlight:
+#   tomorrow
 
 # catalog
 catalog: false
@@ -67,6 +63,7 @@ mathjax:
 # Local Search Support
 local_search:
   enable: true
+  path: search.xml
 
 # China Registration
 # e.g. 京ICP备12345678号-1
@@ -78,4 +75,99 @@ ga:
   enable: false
   province: 京           # e.g. 京
   number: 12345678901234 # e.g. 12345678901234
+
+
+# These are defaults; use the site's _config.vexo.yml for overrides.
+assets:
+  settings: css/settings.css
+  style: css/style.css
+  script: js/script.js
+  integrations: js/integrations.js
+  local_search: js/local-search.js
+  font: fonts/SourceSansPro.ttf
+  logo: css/images/logo.png
+  top: css/images/top.png
+  catalog: css/images/catalog.png
+  error_image: css/images/error_icon.png
+  escheres: css/images/escheres.png
+  alipay: css/images/alipay.jpg
+  wechat: css/images/wechat.jpg
+  icp: css/images/icp.png
+  ga: css/images/ga.png
+  qrious: js/qrious.js
+  gitment: js/gitment.js
+  gitment_style: css/plugins/gitment.css
+  font_awesome: https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css
+  geopattern: https://cdnjs.cloudflare.com/ajax/libs/geopattern/1.2.3/js/geopattern.min.js
+  utterances: https://utteranc.es/client.js
+  uyan: https://v2.uyan.cc/code/uyan.js
+
+links:
+  hexo: https://hexo.io/
+  theme: https://github.com/bernard-gao
+  icp: https://beian.miit.gov.cn/
+  ga: https://www.beian.gov.cn/portal/registerSystemInfo
+  github_api: https://api.github.com/
+  google_analytics: https://www.googletagmanager.com/gtag/js
+  baidu: https://hm.baidu.com/hm.js
+  disqus: https://{shortname}.disqus.com/embed.js
+  social:
+    weibo: https://weibo.com/
+    twitter: https://twitter.com/
+    github: https://github.com/
+    linkedin: https://www.linkedin.com/in/
+    zhihu: https://www.zhihu.com/people/
+    douban: https://www.douban.com/people/
+
+footer:
+  theme_name: Bernard
+
+# Semantic light-palette tokens; dark mode is not enabled in this revision.
+colors:
+  primary: '#3bb1c8'
+  border: '#e5e5e5'
+  white: '#ffffff'
+  background: '#f8f8f8'
+  orange: '#e96900'
+  dark: '#34495e'
+  gray: '#7f8c8d'
+  shadow: '#e3e3e3'
+  surface: '#ffffff'
+  header: '#fffffffa'
+  header-shadow: '#0e0e0e42'
+  overlay: '#ffffffE6'
+  scrim: '#0000004d'
+  subtle-scrim: '#0000000d'
+  button-shadow: '#0000001f'
+  strong-shadow: '#0000003d'
+  avatar-shadow: '#95a5a6'
+  muted: '#cccccc'
+  stripe: '#e6eed6'
+  chip: '#63a35c'
+  chip-hover: '#0085a1'
+  chip-0: '#bbbbeE'
+  chip-1: '#9cb2e1'
+  chip-2: '#0085a1cc'
+  reward-border: '#f1b60e'
+  reward-start: '#fccd60'
+  reward-end: '#fbae12'
+  hover-border: '#0000001a'
+  hover-border-strong: '#00000026'
+  search-background: '#f5f5f5'
+  search-header: '#eeeeee'
+  search-icon: '#999999'
+  search-icon-hover: '#222222'
+  search-keyword: '#ff2a2a'
+  syntax-comment: '#8e908c'
+  syntax-keyword: '#8959a8'
+  syntax-string: '#718c00'
+  syntax-number: '#f5871f'
+  syntax-title: '#4271ae'
+  syntax-tag: '#c82829'
+  social-weibo: '#e6162d'
+  social-github: '#333333'
+  social-linkedin: '#0077b5'
+  social-zhihu: '#0767c8'
+  social-twitter: '#2aa9e0'
+  social-douban: '#00b51d'
 

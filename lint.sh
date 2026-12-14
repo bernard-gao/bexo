@@ -1,13 +1,7 @@
 #!/bin/bash
-
-# Lint EJS files
-for f in $(find ./layout -name "*.ejs"); do
-  echo $f;
-  node_modules/.bin/ejslint $f;
-done
-
-#Lint JS files
-for f in $(find ./source/js -name "*.js"); do
-  echo $f;
-  node_modules/.bin/standard $f;
-done
+set -euo pipefail
+cd "$(dirname "$0")"
+# EJS is checked by Hexo generation; no obsolete standalone lint dependencies.
+while IFS= read -r -d '' file; do
+  node --check "$file"
+done < <(find source/js scripts -type f -name '*.js' -print0)
