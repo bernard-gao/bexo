@@ -1,5 +1,6 @@
-import { buildModel, comparePlaces, contains, labels, listPlaces, mapPlaces, placeSummary } from './model.mjs';
-import { createGlobe } from './globe.mjs';
+import { buildModel, cityList, contains, daysLabel, isVisited, labels, placeColor } from './model.mjs';
+import { areaAtPoint, centeredArea, visibleAreas } from './view.mjs';
+import { createGlobe, defaultCenter } from './globe.mjs';
 
 const root = document.getElementById('travel-globe');
 if (root) start(root);
@@ -7,162 +8,176 @@ if (root) start(root);
 async function start(root) {
   const $ = selector => root.querySelector(selector);
   const $$ = selector => [...root.querySelectorAll(selector)];
-  const message = $('[data-map-message]');
-  let model, globe, atlas, selected = null;
   const state = { view: 'world', filter: 'all' };
-  const pins = [];
+  let model, globe, focusArea = null, selectedCity = null, pendingCity = null, lastFrame = null;
+  let areaRows = [], areaKey = '', refreshAt = 0;
+  const message = $('[data-map-message]');
+  // Scope native selection/callout suppression to the interactive map, not the reading panel.
+  for (const event of ['contextmenu', 'selectstart']) $('.travel-map').addEventListener(event, e => e.preventDefault());
   const element = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text != null) node.textContent = text;
     return node;
   };
-  const statusDot = status => { const dot = element('i'); dot.dataset.status = status; dot.setAttribute('aria-hidden', 'true'); return dot; };
-  function fallback(text) {
-    globe?.destroy(); globe = null;
-    message.textContent = text; message.hidden = false;
-    $('.travel-canvas').hidden = true; $('.travel-markers').hidden = true;
-    $$('.travel-map-controls button').forEach(button => { button.disabled = true; });
-    $('.travel-map-help').textContent = '可通过足迹目录继续浏览';
+  const dot = place => {
+    const node = element('i'); node.dataset.status = place.status; node.setAttribute('aria-hidden', 'true');
+    node.style.backgroundColor = 'rgb(' + placeColor(place).join(',') + ')';
+    return node;
+  };
+  function row(place, meta, action, selected) {
+    const button = element('button', 'travel-place'); button.type = 'button';
+    button.dataset.place = place.id; button.dataset.kind = place.kind;
+    button.setAttribute('aria-pressed', String(Boolean(selected)));
+    button.setAttribute('aria-label', place.name + '，' + labels[place.status] + '，' + meta);
+    const label = element('span', 'travel-place-label'); label.append(dot(place), element('span', 'travel-place-name', place.name));
+    const details = element('small', 'travel-place-meta', meta); details.dataset.status = place.status;
+    button.append(label, details); button.addEventListener('click', action);
+    return button;
   }
-  async function fetchAsset(url, type = 'json') {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    try {
-      const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin' });
-      if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + url);
-      return await response[type]();
-    } finally { clearTimeout(timer); }
+  function preserveFocus(container, render) {
+    const active = container.contains(document.activeElement) ? document.activeElement.dataset.place : null;
+    container.replaceChildren(); render();
+    if (active) [...container.querySelectorAll('[data-place]')].find(p => p.dataset.place === active)?.focus({ preventScroll: true });
   }
-  function countSummary() {
-    const counts = $('[data-counts]');
-    for (const [key, label] of [['countries', '国家/地区'], ['regions', '国内省份'], ['cities', '城市']]) {
-      const item = element('span'); item.append(element('strong', '', model.stats[key]), document.createTextNode(label)); counts.append(item);
-    }
+  function areaMeta(country) {
+    const count = country.cities.filter(p => isVisited(p.status)).length;
+    return count + ' 城 · ' + (country.status === 'visited' ? daysLabel(country) : labels[country.status]);
   }
-  function drawList() {
-    const rows = listPlaces(model, state.view, state.filter);
-    const list = $('[data-place-list]');
-    const focused = list.contains(document.activeElement) ? { id: document.activeElement.dataset.place, kind: document.activeElement.dataset.kind } : null;
-    list.replaceChildren();
-    $('[data-result-count]').textContent = rows.length ? rows.length + ' 个地点' : '暂无足迹';
-    if (!rows.length) {
-      list.append(element('p', 'travel-empty', state.filter !== 'all' ? '暂无这类足迹' : '期待下一次出发。'));
-      return;
-    }
-    for (const place of rows) {
-      const button = element('button', 'travel-place'); button.type = 'button';
-      button.dataset.place = place.id; button.dataset.kind = place.kind;
-      button.setAttribute('aria-pressed', String(place.id === selected?.id && place.kind === selected?.kind));
-      const summary = placeSummary(place);
-      const name = element('span', 'travel-place-name', place.name);
-      const label = element('span', 'travel-place-label'); label.append(statusDot(place.status), name);
-      const meta = element('small', 'travel-place-meta', summary); meta.dataset.status = place.status;
-      button.setAttribute('aria-label', place.name + '，' + summary);
-      button.append(label, meta);
-      button.addEventListener('click', () => select(place)); list.append(button);
-      if (focused?.id === place.id && focused.kind === place.kind) button.focus({ preventScroll: true });
-    }
+  const keyOf = area => area ? area.kind + ':' + area.id : '';
+  function updateScope(hasMap = true) {
+    $('[data-country-heading]').textContent = state.view === 'china' ? '省份与国家' : hasMap ? '当前视野' : '国家';
+    $('.travel-country-block').setAttribute('aria-label', state.view === 'china' ? '当前视野的省份与其他国家' : '当前视野的国家');
+    $('.travel-city-block').setAttribute('aria-label', state.view === 'china' ? '准星所在省份或国家的城市' : '准星所在国家的城市');
   }
-  function cityButton(city) {
-    const button = element('button', '', city.name); button.type = 'button';
-    button.prepend(statusDot(city.status));
-    button.addEventListener('click', () => select(city)); return button;
+  function drawAreas() {
+    const container = $('[data-country-list]');
+    const provinces = areaRows.filter(p => p.kind === 'region').length;
+    $('[data-country-count]').textContent = state.view === 'china' ? provinces + ' 省 · ' + (areaRows.length - provinces) + ' 国' : areaRows.length + ' 个国家/地区';
+    preserveFocus(container, () => {
+      if (!areaRows.length) container.append(element('p', 'travel-empty', state.filter === 'wishlist' ? '当前视野内暂无想去的地区' : '当前视野内暂无到访记录'));
+      let countryGroup = false;
+      areaRows.forEach(area => {
+        if (state.view === 'china' && area.kind === 'country' && !countryGroup) {
+          container.append(element('p', 'travel-section-label', '其他国家')); countryGroup = true;
+        }
+        container.append(row(area, areaMeta(area), () => chooseArea(area), keyOf(area) === keyOf(focusArea)));
+      });
+    });
+  }
+  function drawCities() {
+    const container = $('[data-city-list]');
+    const cities = cityList(focusArea, state.filter);
+    $('[data-city-title]').textContent = focusArea ? focusArea.name + '的城市' : '城市';
+    $('[data-city-count]').textContent = focusArea ? cities.length + ' 个地点' : '';
+    preserveFocus(container, () => {
+      if (!cities.length) container.append(element('p', 'travel-empty', focusArea ? '暂无城市记录' : state.view === 'china' ? '将准星移到省份或国家上' : '将准星移到国家上'));
+      cities.forEach(city => container.append(row(city, city.status === 'visited' ? daysLabel(city) : labels[city.status], () => chooseCity(city), city.id === selectedCity?.id)));
+    });
+    drawDetail();
   }
   function drawDetail() {
     const container = $('[data-detail]');
     const restoreFocus = container.contains(document.activeElement);
-    container.replaceChildren();
-    if (!selected) {
-      container.append(element('p', '', '选择一个地点查看足迹'));
-      return;
-    }
-    const meta = element('div', 'travel-detail-meta');
-    meta.append(statusDot(selected.status), document.createTextNode(labels[selected.status]));
-    container.append(meta, element('h4', '', selected.name));
-    if (selected.kind === 'city') {
-      const parent = model.regions.get(selected.region)?.name || model.countries.get(selected.country)?.name || '';
-      container.append(element('p', '', parent + ' / ' + Math.abs(selected.lat).toFixed(2) + '°' + (selected.lat >= 0 ? 'N' : 'S') + '  ' + Math.abs(selected.lng).toFixed(2) + '°' + (selected.lng >= 0 ? 'E' : 'W')));
-    }
-    if (selected.note) container.append(element('p', '', selected.note));
-    else if (selected.status === 'unmarked') container.append(element('p', '', '暂无记录'));
-    if (selected.cities?.length) {
-      const children = element('div', 'travel-city-links');
-      selected.cities.forEach(city => children.append(cityButton(city))); container.append(children);
-    }
-    for (const visit of selected.visits || []) {
+    container.replaceChildren(); container.hidden = !selectedCity;
+    if (!selectedCity) return;
+    const city = selectedCity, meta = element('div', 'travel-detail-meta');
+    meta.append(dot(city), document.createTextNode(labels[city.status] + (city.status === 'visited' ? ' · ' + daysLabel(city) : '')));
+    container.append(meta, element('h4', '', city.name));
+    if (city.region) container.append(element('p', 'travel-detail-region', model.regions.get(city.region).name));
+    if (city.note) container.append(element('p', '', city.note));
+    for (const visit of city.visits || []) {
       const entry = element('div', 'travel-visit'), time = element('time', '', visit.date); time.dateTime = visit.date;
       entry.append(time); if (visit.note) entry.append(element('p', '', visit.note)); container.append(entry);
     }
-    if (selected.url) {
-      const link = element('a', '', '阅读旅行记录'); link.href = selected.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; container.append(link);
+    if (city.url) {
+      const link = element('a', '', '阅读旅行记录'); link.href = city.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; container.append(link);
     }
     container.scrollTop = 0;
     if (restoreFocus) { container.tabIndex = -1; container.focus({ preventScroll: true }); }
   }
   function syncSelection() {
-    const countryId = selected?.kind === 'country' ? selected.id : selected?.kind === 'region' ? 'CN' : selected?.country;
-    const regionId = selected?.kind === 'region' ? selected.id : selected?.region;
-    globe?.setSelection(model.countries.get(countryId)?.index ?? -1, model.regions.get(regionId)?.index ?? -1);
-    pins.forEach(({ button, place }) => button.setAttribute('aria-pressed', String(markerSelected(place))));
+    $$('[data-country-list] [data-place]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.place === focusArea?.id && button.dataset.kind === focusArea?.kind)));
+    $('[data-map-caption]').textContent = focusArea ? focusArea.name : '拖动探索世界';
   }
-  function select(place, fly = true) {
-    if (place.kind === 'region' && state.view === 'world') changeView('china');
-    if (place.kind === 'country' && place.id === 'CN' && state.view === 'world') {
-      changeView('china'); fly = false;
+  function chooseArea(country) {
+    selectedCity = null; pendingCity = null; drawDetail();
+    if (globe && country.focus) {
+      globe.stop(); globe.flyTo(country.focus.lat, country.focus.lng, country.kind === 'region');
+    } else {
+      focusArea = country; drawCities(); syncSelection();
     }
-    selected = place;
-    globe?.stop(); syncSelection();
-    if (fly && Number.isFinite(place.lat) && Number.isFinite(place.lng)) globe?.flyTo(place.lat, place.lng, place.kind === 'city' || place.kind === 'region');
-    drawList(); drawDetail();
-    $('[data-map-caption]').textContent = place.name + ' / ' + labels[place.status];
+  }
+  function chooseCity(city) {
+    selectedCity = city; drawCities(); syncSelection();
+    if (globe) {
+      const target = focusArea && !contains(focusArea, city.lng, city.lat) ? focusArea.focus : { lat: city.lat, lng: city.lng };
+      pendingCity = { city, target, area: keyOf(focusArea) };
+      globe.stop(); globe.flyTo(target.lat, target.lng, true);
+    }
+  }
+  function updateFrame(frame, force = false) {
+    lastFrame = { ...frame, camera: { ...frame.camera } };
+    const area = centeredArea(model, frame, state.view), changed = keyOf(area) !== keyOf(focusArea);
+    const arrivingCity = pendingCity?.area === keyOf(area) ? pendingCity.city : null;
+    if (changed) { focusArea = area; selectedCity = arrivingCity; drawCities(); syncSelection(); }
+    else if (arrivingCity && arrivingCity.id !== selectedCity?.id) { selectedCity = arrivingCity; drawCities(); }
+    if (pendingCity && Math.abs(frame.camera.lat - pendingCity.target.lat) < .02 && Math.abs(((frame.camera.lng - pendingCity.target.lng + 540) % 360) - 180) < .02) pendingCity = null;
+    const time = performance.now();
+    if (force || changed || time - refreshAt >= 120) {
+      refreshAt = time;
+      areaRows = visibleAreas(model, frame, state.view, state.filter);
+      const key = state.view + '|' + areaRows.map(keyOf).join('|');
+      if (force || key !== areaKey) { areaKey = key; drawAreas(); }
+      else if (changed) syncSelection();
+    }
   }
   function changeView(view) {
-    state.view = view; selected = null;
+    state.view = view; selectedCity = null; pendingCity = null; drawDetail(); updateScope(Boolean(globe));
     $$('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
-    $('[data-scope]').textContent = view === 'china' ? '国内省份' : '省份与国家';
-    $('[data-map-caption]').textContent = view === 'china' ? '把熟悉的地方，看得再近一点' : '从一个地方，到另一个地方';
-    globe?.setView(view); syncSelection(); drawList(); drawDetail();
+    if (globe) {
+      globe.setView(view);
+      if (lastFrame) updateFrame(lastFrame, true);
+    } else {
+      areaRows = visibleAreas(model, null, view, state.filter);
+      const home = areaAtPoint(model, defaultCenter.lat, defaultCenter.lng, view);
+      focusArea = home && home.status !== 'unmarked' ? home : areaRows[0] || null;
+      drawAreas(); drawCities(); syncSelection();
+    }
+  }
+  function changeFilter(button) {
+    state.filter = button.dataset.filter;
+    $$('[data-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    if (globe && lastFrame) updateFrame(lastFrame, true);
+    else { areaRows = visibleAreas(model, null, state.view, state.filter); drawAreas(); }
+    selectedCity = null; pendingCity = null; drawCities();
+  }
+  function fallback(text) {
+    globe?.destroy(); globe = null; lastFrame = null;
+    message.textContent = text; message.hidden = false;
+    $('.travel-canvas').hidden = true; $('.travel-reticle').hidden = true;
+    $$('.travel-map-controls button').forEach(button => { button.disabled = true; });
+    $('.travel-map-help').textContent = '可通过看板继续浏览';
+    updateScope(false);
+    if (model) {
+      areaRows = visibleAreas(model, null, state.view, state.filter);
+      const home = areaAtPoint(model, defaultCenter.lat, defaultCenter.lng, state.view);
+      focusArea = home && home.status !== 'unmarked' ? home : areaRows[0] || null;
+      drawAreas(); drawCities();
+    }
   }
   function colorTable(shapes, places) {
-    const palette = { unmarked: [145, 169, 185], wishlist: [145, 169, 185], visited: [50, 130, 156], lived: [181, 139, 72] };
     const table = new Uint8Array(1024);
-    shapes.forEach((shape, i) => {
-      const color = palette[places.get(shape.id)?.status || 'unmarked'];
-      const variation = (i % 4) * 3;
-      table.set([...color.map(c => c + variation), 255], i * 4);
-    });
+    shapes.forEach((shape, i) => table.set([...placeColor(places.get(shape.id)), 255], i * 4));
     return table;
   }
-  function makePins() {
-    const target = $('.travel-markers');
-    const places = [...model.cities, ...[...model.countries.values()].filter(p => p.id !== 'CN' && p.status !== 'unmarked')];
-    for (const place of places) {
-      const button = element('button', 'travel-pin'); button.type = 'button'; button.dataset.status = place.status; button.dataset.kind = place.kind;
-      if (place.kind === 'city') button.dataset.city = place.id;
-      else button.dataset.country = place.id;
-      button.setAttribute('aria-label', place.name + '，' + labels[place.status]); button.setAttribute('aria-pressed', 'false');
-      button.append(element('span', '', place.name)); button.addEventListener('click', () => select(place));
-      button.hidden = true; target.append(button); pins.push({ place, button });
-    }
-  }
-  function markerSelected(place) {
-    return Boolean(selected && ((place.kind === selected.kind && place.id === selected.id)
-      || (place.kind === 'country' && selected.kind === 'city' && selected.country === place.id)));
-  }
-  function positionPins({ width, height }) {
-    const occupied = [];
-    const allowed = new Set(mapPlaces(model, state.view, state.filter).map(p => p.kind + ':' + p.id));
-    const ordered = [...pins].sort((a, b) => Number(markerSelected(b.place)) - Number(markerSelected(a.place)) || comparePlaces(a.place, b.place));
-    for (const { place, button } of ordered) {
-      const point = allowed.has(place.kind + ':' + place.id) ? globe?.project(place.lat, place.lng) : null;
-      const visible = point && point.x > 14 && point.x < width - 20 && point.y > 54 && point.y < height - 30;
-      button.hidden = !visible;
-      if (!visible) continue;
-      button.style.left = point.x + 'px'; button.style.top = point.y + 'px';
-      const label = occupied.length < 5 && !occupied.some(p => Math.abs(p.x - point.x) < 86 && Math.abs(p.y - point.y) < 30);
-      button.dataset.label = String(label); if (label) occupied.push(point);
-    }
+  async function fetchAsset(url, type = 'json') {
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin' });
+      if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + url);
+      return await response[type]();
+    } finally { clearTimeout(timer); }
   }
   try {
     const options = JSON.parse(document.getElementById('bexo-travel-config').textContent);
@@ -170,24 +185,24 @@ async function start(root) {
     const [dataResult, atlasResult] = await Promise.allSettled([fetchAsset(options.dataUrl), fetchAsset(options.atlasUrl)]);
     if (dataResult.status === 'rejected') throw dataResult.reason;
     const atlasAvailable = atlasResult.status === 'fulfilled' && atlasResult.value.version === 1 && Array.isArray(atlasResult.value.countries) && Array.isArray(atlasResult.value.regions);
-    atlas = atlasAvailable ? atlasResult.value : { countries: [], regions: [] };
+    const atlas = atlasAvailable ? atlasResult.value : { countries: [], regions: [] };
     model = buildModel(dataResult.value, atlas, atlasAvailable);
-    countSummary(); drawList(); drawDetail();
-    $$('[data-view]').forEach(button => button.addEventListener('click', () => changeView(button.dataset.view)));
-    $$('[data-filter]').forEach(button => button.addEventListener('click', () => {
-      state.filter = button.dataset.filter;
-      $$('[data-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      drawList(); globe?.setSelection(model.countries.get(selected?.country || selected?.id)?.index ?? -1, model.regions.get(selected?.region || selected?.id)?.index ?? -1);
-    }));
-    $$('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === state.view)));
-    $('[data-scope]').textContent = state.view === 'china' ? '国内省份' : '省份与国家';
+    updateScope();
+    const counts = $('[data-counts]');
+    for (const [key, label] of [['countries', '国家/地区'], ['regions', '国内省份'], ['cities', '城市']]) {
+      const item = element('span'); item.append(element('strong', '', model.stats[key]), document.createTextNode(label)); counts.append(item);
+    }
+    areaRows = visibleAreas(model, null, state.view, state.filter); drawAreas(); drawCities();
+    $$('[data-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === state.view));
+      button.addEventListener('click', () => changeView(button.dataset.view));
+    });
+    $$('[data-filter]').forEach(button => button.addEventListener('click', () => changeFilter(button)));
     if (!atlasAvailable) { fallback('地图暂时无法显示，足迹记录仍可查看。'); return; }
-    makePins();
     try {
       const binary = await fetchAsset(options.dotsUrl, 'arrayBuffer');
       globe = createGlobe($('.travel-canvas'), atlas, binary, {
-        ...options,
-        onFrame: positionPins,
+        ...options, onFrame: updateFrame,
         onRotate(rotating) {
           const button = $('[data-action="rotate"]');
           button.setAttribute('aria-pressed', String(rotating)); button.setAttribute('aria-label', rotating ? '暂停自动旋转' : '开启自动旋转');
@@ -196,24 +211,23 @@ async function start(root) {
           if (button.disabled) button.setAttribute('aria-label', '系统已设置减少动态效果，自动旋转已停用');
         },
         onPick({ lat, lng }) {
-          const places = state.view === 'china' ? model.regions : model.countries;
-          const place = [...places.values()].find(p => contains(p, lng, lat));
-          if (place) select(place);
-        },
-        onError: fallback
+          const area = areaAtPoint(model, lat, lng, state.view);
+          if (area) chooseArea(area);
+        }, onError: fallback
       });
       globe.setColors(colorTable(atlas.countries, model.countries), colorTable(atlas.regions, model.regions));
+      for (const event of ['pointerdown', 'keydown', 'wheel']) $('.travel-canvas').addEventListener(event, () => { pendingCity = null; });
       message.hidden = true;
-      const actions = { rotate: () => globe?.toggleRotate(), 'zoom-in': () => globe?.zoom(.83), 'zoom-out': () => globe?.zoom(1.2), reset: () => { selected = null; syncSelection(); globe?.reset(); drawList(); drawDetail(); $('[data-map-caption]').textContent = state.view === 'china' ? '把熟悉的地方，看得再近一点' : '从一个地方，到另一个地方'; } };
+      const actions = {
+        rotate: () => { pendingCity = null; globe?.toggleRotate(); }, 'zoom-in': () => { pendingCity = null; globe?.zoom(.83); }, 'zoom-out': () => { pendingCity = null; globe?.zoom(1.2); },
+        reset: () => { selectedCity = null; pendingCity = null; drawDetail(); globe?.reset(); }
+      };
       $$('[data-action]').forEach(button => button.addEventListener('click', actions[button.dataset.action]));
-    } catch (error) {
-      console.warn('Bexo travel: map unavailable.', error);
-      fallback('地图暂时无法显示，足迹记录仍可查看。');
-    }
+    } catch (error) { console.warn('Bexo travel: map unavailable.', error); fallback('地图暂时无法显示，足迹记录仍可查看。'); }
   } catch (error) {
     console.warn('Bexo travel: records unavailable.', error);
     fallback('足迹暂时无法加载，请稍后刷新。');
-    $('[data-place-list]').append(element('p', 'travel-empty', '足迹暂时无法加载'));
+    $('[data-country-list]').replaceChildren(element('p', 'travel-empty', '足迹暂时无法加载'));
     $$('[data-view], [data-filter]').forEach(button => { button.disabled = true; });
   }
 }

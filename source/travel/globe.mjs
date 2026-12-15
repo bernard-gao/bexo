@@ -4,6 +4,11 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const normalize = v => { const n = Math.hypot(...v); return v.map(x => x / n); };
 export const defaultCenter = Object.freeze({ lat: 30.2741, lng: 120.1551 });
+const atmosphere = Object.freeze({ spread: 0.11, haze: 0.17, rim: 0.16, decay: 38 });
+export function atmosphereOpacity(distanceOutside) {
+  const edge = Math.max(0, distanceOutside);
+  return atmosphere.haze * Math.exp(-((edge / atmosphere.spread) ** 2)) + atmosphere.rim * Math.exp(-edge * atmosphere.decay);
+}
 export function vector(lat, lng, radius = 1) {
   const p = lat * radians, l = lng * radians;
   return [radius * Math.cos(p) * Math.sin(l), radius * Math.sin(p), radius * Math.cos(p) * Math.cos(l)];
@@ -61,9 +66,12 @@ void main() {
   float discriminant = b * b - dot(origin, origin) + 1.0;
   if (discriminant < 0.0) {
     float edge = sqrt(max(0.0, dot(origin, origin) - b * b)) - 1.0;
-    float alpha = exp(-edge * 30.0) * 0.19;
+    float haze = exp(-pow(edge / ${atmosphere.spread.toFixed(3)}, 2.0)) * ${atmosphere.haze.toFixed(3)};
+    float rim = exp(-edge * ${atmosphere.decay.toFixed(1)}) * ${atmosphere.rim.toFixed(3)};
+    float alpha = haze + rim;
     if (alpha < 0.003) discard;
-    color = vec4(0.49, 0.71, 0.87, alpha);
+    vec3 glow = (vec3(0.52, 0.74, 0.94) * haze + vec3(0.96, 0.99, 1.0) * rim) / alpha;
+    color = vec4(glow * alpha, alpha);
     gl_FragDepth = 0.999;
     return;
   }
@@ -71,8 +79,9 @@ void main() {
   vec3 p = origin + ray * t;
   float facing = max(0.0, dot(normalize(p), -ray));
   float light = dot(normalize(p), normalize(uFront + uUp * 0.5 - uRight * 0.4));
-  vec3 ocean = mix(vec3(0.72, 0.82, 0.89), vec3(0.89, 0.94, 0.97), 0.55 + light * 0.25);
-  ocean = mix(ocean, vec3(0.68, 0.80, 0.91), pow(1.0 - facing, 4.0) * 0.5);
+  vec3 ocean = mix(vec3(0.91, 0.93, 0.95), vec3(0.96, 0.97, 0.98), 0.55 + light * 0.25);
+  ocean = mix(ocean, vec3(0.88, 0.91, 0.94), pow(1.0 - facing, 4.0) * 0.18);
+  ocean = mix(ocean, vec3(0.96, 0.985, 1.0), pow(1.0 - facing, 5.0) * 0.60);
   color = vec4(ocean, 1.0);
   vec4 clip = project(p);
   gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
@@ -84,7 +93,7 @@ layout(location=1) in float aCountry;
 layout(location=2) in float aRegion;
 ${cameraUniforms}
 uniform sampler2D uCountryColors, uRegionColors;
-uniform float uMode, uChina, uWorldCount, uSelectedCountry, uSelectedRegion, uFocal, uMaxPointSize;
+uniform float uMode, uChina, uWorldCount, uFocal, uMaxPointSize;
 out vec3 vColor;
 void main() {
   bool detailed = float(gl_VertexID) >= uWorldCount;
@@ -93,8 +102,7 @@ void main() {
   }
   vec4 col = texelFetch(uCountryColors, ivec2(int(aCountry), 0), 0);
   if (uMode > 0.5 && aRegion < 254.0) col = texelFetch(uRegionColors, ivec2(int(aRegion), 0), 0);
-  bool selected = uMode > 0.5 ? abs(aRegion - uSelectedRegion) < 0.5 : abs(aCountry - uSelectedCountry) < 0.5;
-  vColor = selected ? mix(col.rgb, vec3(0.13, 0.31, 0.42), 0.35) : col.rgb;
+  vColor = col.rgb;
   gl_Position = project(aPosition * 1.004);
   gl_PointSize = clamp((detailed ? 0.0039 : 0.0088) * uFocal / gl_Position.w, 1.1, uMaxPointSize);
 }`;
@@ -106,7 +114,7 @@ void main() {
   float radius = length(gl_PointCoord * 2.0 - 1.0);
   float alpha = 1.0 - smoothstep(0.76, 1.0, radius);
   if (alpha < 0.01) discard;
-  color = vec4(vColor, alpha);
+  color = vec4(vColor * alpha, alpha);
 }`;
 const lineVertex = `#version 300 es
 precision highp float;
@@ -117,7 +125,7 @@ const lineFragment = `#version 300 es
 precision highp float;
 uniform vec4 uColor;
 out vec4 color;
-void main() { color = uColor; }`;
+void main() { color = vec4(uColor.rgb * uColor.a, uColor.a); }`;
 
 function program(gl, vertexSource, fragmentSource) {
   const shaders = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map((type, i) => {
@@ -141,8 +149,13 @@ function program(gl, vertexSource, fragmentSource) {
 }
 
 export function createGlobe(canvas, atlas, binary, options = {}) {
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: false, powerPreference: 'low-power' });
+  // All transparent fragments and the drawing buffer use premultiplied alpha.
+  // Mixing straight RGB with a premultiplied compositor can turn faint haze white on WebKit.
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' });
   if (!gl) throw new Error('WebGL2 不可用');
+  if ('drawingBufferColorSpace' in gl) {
+    try { gl.drawingBufferColorSpace = 'srgb'; } catch { /* Keep older browsers' default color space. */ }
+  }
   const count = atlas.worldCount + atlas.chinaCount;
   if (atlas.version !== 1 || binary.byteLength !== count * 6) throw new Error('地图数据版本或长度不正确');
   const sphere = program(gl, fullVertex, oceanFragment);
@@ -198,7 +211,7 @@ export function createGlobe(canvas, atlas, binary, options = {}) {
   const maxPoint = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const camera = { ...defaultCenter, distance: 3.2 };
-  let width = 1, height = 1, mode = options.initialView || 'world', selectedCountry = -1, selectedRegion = -1;
+  let width = 1, height = 1, mode = options.initialView || 'world';
   let autoRotate = options.autoRotate !== false && !reduced.matches && mode === 'world';
   let home = true, visible = true, lost = false, disposed = false, raf = 0, last = 0, dirty = true, tween = null;
   let inertia = { lat: 0, lng: 0 };
@@ -206,7 +219,7 @@ export function createGlobe(canvas, atlas, binary, options = {}) {
   const on = (target, event, fn, settings = {}) => target.addEventListener(event, fn, { ...settings, signal: abort.signal });
   function homeDistance() {
     const aspect = width / height, tangent = Math.tan(21 * radians);
-    return mode === 'china' ? Math.max(2.1, 1 + .50 / (tangent * aspect * .87)) : Math.max(3.12, Math.sqrt(1 + (1 / (tangent * Math.min(1, aspect) * .90)) ** 2));
+    return mode === 'china' ? Math.max(2.1, 1 + .50 / (tangent * aspect * .87)) : Math.max(3.12, Math.sqrt(1 + (1 / (tangent * Math.min(1, aspect) * .84)) ** 2));
   }
   function requestDraw() {
     dirty = true;
@@ -227,18 +240,17 @@ export function createGlobe(canvas, atlas, binary, options = {}) {
   function draw() {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     cameraUniformsFor(sphere); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    cameraUniformsFor(lines); gl.bindVertexArray(gridMesh.vao); gl.uniform4f(lines.uniforms.uColor, .46, .62, .73, .16); gl.drawArrays(gl.LINES, 0, gridMesh.count);
+    cameraUniformsFor(lines); gl.bindVertexArray(gridMesh.vao); gl.uniform4f(lines.uniforms.uColor, .72, .78, .84, .10); gl.drawArrays(gl.LINES, 0, gridMesh.count);
     cameraUniformsFor(dots); const u = dots.uniforms;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, countryTexture); gl.uniform1i(u.uCountryColors, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, regionTexture); gl.uniform1i(u.uRegionColors, 1);
     gl.uniform1f(u.uMode, mode === 'china' ? 1 : 0); gl.uniform1f(u.uChina, chinaIndex); gl.uniform1f(u.uWorldCount, atlas.worldCount);
-    gl.uniform1f(u.uSelectedCountry, selectedCountry); gl.uniform1f(u.uSelectedRegion, selectedRegion);
     gl.uniform1f(u.uFocal, canvas.height / (2 * Math.tan(21 * radians))); gl.uniform1f(u.uMaxPointSize, maxPoint);
     gl.bindVertexArray(pointMesh.vao); gl.drawArrays(gl.POINTS, 0, mode === 'china' ? count : atlas.worldCount);
     if (mode === 'china') {
-      cameraUniformsFor(lines); gl.bindVertexArray(borderMesh.vao); gl.uniform4f(lines.uniforms.uColor, .35, .52, .63, .48); gl.drawArrays(gl.LINES, 0, borderMesh.count);
+      cameraUniformsFor(lines); gl.bindVertexArray(borderMesh.vao); gl.uniform4f(lines.uniforms.uColor, .62, .69, .76, .30); gl.drawArrays(gl.LINES, 0, borderMesh.count);
     }
     if (chinaBoundaryMesh.count) {
       cameraUniformsFor(lines); gl.bindVertexArray(chinaBoundaryMesh.vao); gl.uniform4f(lines.uniforms.uColor, .30, .48, .60, .65); gl.drawArrays(gl.LINES, 0, chinaBoundaryMesh.count);
@@ -265,14 +277,17 @@ export function createGlobe(canvas, atlas, binary, options = {}) {
     }
     camera.lng = ((camera.lng + 180) % 360 + 360) % 360 - 180;
     if (dirty) { dirty = false; draw(); }
-    if (autoRotate || tween || (moving && !pointers.size && !reduced.matches)) raf = requestAnimationFrame(frame);
+    if (!raf && (autoRotate || tween || (moving && !pointers.size && !reduced.matches))) raf = requestAnimationFrame(frame);
   }
   function fly(lat, lng, distance, animate = true) {
     inertia.lat = inertia.lng = 0;
     const deltaLng = ((lng - camera.lng + 540) % 360) - 180;
     const to = { lat: clamp(lat, -82, 82), lng: camera.lng + deltaLng, distance: clamp(distance, 1.25, 5.5) };
-    if (animate && !reduced.matches) tween = { start: performance.now(), from: { ...camera }, to };
-    else { tween = null; Object.assign(camera, to); }
+    if (animate && !reduced.matches && visible && !document.hidden) tween = { start: performance.now(), from: { ...camera }, to };
+    else {
+      tween = null; Object.assign(camera, to);
+      options.onFrame?.({ camera, width, height });
+    }
     requestDraw();
   }
   function reset(animate = true) { home = true; fly(defaultCenter.lat, defaultCenter.lng, homeDistance(), animate); }
@@ -343,7 +358,6 @@ export function createGlobe(canvas, atlas, binary, options = {}) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
       }); requestDraw();
     },
-    setSelection(country = -1, region = -1) { selectedCountry = country; selectedRegion = region; requestDraw(); },
     setView(value) { mode = value; setAutoRotate(false); reset(); },
     flyTo(lat, lng, close = false) { interact(); fly(lat, lng, close ? Math.max(1.4, homeDistance() * .64) : Math.max(2.1, homeDistance() * .84)); },
     project(lat, lng) { return screenPoint(lat, lng, camera, width, height); },

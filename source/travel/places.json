@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "countries": [],
-  "regions": [],
-  "cities": []
+  "countries": [
+  ],
+  "cities": [
+  ]
 }

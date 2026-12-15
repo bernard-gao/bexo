@@ -4,7 +4,7 @@
   <header class="travel-heading">
     <div>
       <h2 id="travel-heading"><%= globe.title || '世界很大，慢慢走。' %></h2>
-      <p><%= globe.subtitle || '一些生活过、走过，和还想再去的地方。' %></p>
+      <p><%= globe.subtitle || '一些住过、走过，和还想再去的地方。' %></p>
     </div>
     <div class="travel-summary">
       <div class="travel-counts" data-counts aria-label="到访统计"></div>
@@ -19,7 +19,13 @@
       <span class="travel-map-caption" data-map-caption>从一个地方，到另一个地方</span>
       <div class="travel-stage">
         <canvas class="travel-canvas" tabindex="0" aria-label="交互地球。方向键旋转，加减键缩放。也可以使用右侧地点列表。"></canvas>
-        <div class="travel-markers" aria-label="地图上的地点"></div>
+        <div class="travel-reticle" aria-hidden="true">
+          <span class="travel-reticle-cross"></span>
+          <span class="travel-reticle-corner" data-corner="nw"></span>
+          <span class="travel-reticle-corner" data-corner="ne"></span>
+          <span class="travel-reticle-corner" data-corner="sw"></span>
+          <span class="travel-reticle-corner" data-corner="se"></span>
+        </div>
         <div class="travel-map-message" data-map-message role="status">正在展开地图…</div>
       </div>
       <div class="travel-map-controls" role="group" aria-label="地图控制">
@@ -30,25 +36,28 @@
       </div>
       <p class="travel-map-help">拖动探索 · 点击地点查看记录</p>
       <div class="travel-legend" aria-label="地图图例">
-        <span><i data-status="visited"></i>去过</span>
-        <span><i data-status="lived"></i>生活过</span>
+        <span><i data-status="visited"></i>去过 · 1–30+天</span>
+        <span><i data-status="lived"></i>居住</span>
         <span><i data-status="wishlist"></i>想去</span>
-        <span><i data-status="unmarked"></i>未标记</span>
+        <span><i data-status="unmarked"></i>未记录</span>
       </div>
     </div>
-    <aside class="travel-explorer" aria-label="足迹目录">
-      <div class="travel-explorer-title"><h3>足迹目录</h3><span data-scope>省份与国家</span></div>
-      <div class="travel-filters" role="group" aria-label="筛选旅行状态">
-        <button type="button" data-filter="all" aria-pressed="true">全部</button>
-        <button type="button" data-filter="visited" aria-pressed="false">去过</button>
-        <button type="button" data-filter="lived" aria-pressed="false">生活过</button>
-        <button type="button" data-filter="wishlist" aria-pressed="false">想去</button>
-      </div>
-      <p class="travel-result-count" data-result-count aria-live="polite"></p>
-      <div class="travel-place-list" data-place-list></div>
-      <div class="travel-detail" data-detail aria-live="polite">
-        <p>选择一个地点查看足迹</p>
-      </div>
+    <aside class="travel-explorer" aria-label="旅行看板">
+      <section class="travel-country-block" aria-label="当前视野的国家">
+        <div class="travel-explorer-title"><h3 data-country-heading>当前视野</h3><span data-country-count></span></div>
+        <div class="travel-filters" role="group" aria-label="筛选旅行状态">
+          <button type="button" data-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-filter="visited" aria-pressed="false">去过</button>
+          <button type="button" data-filter="lived" aria-pressed="false">居住</button>
+          <button type="button" data-filter="wishlist" aria-pressed="false">想去</button>
+        </div>
+        <div class="travel-country-list" data-country-list></div>
+      </section>
+      <section class="travel-city-block" aria-label="准星所在国家的城市">
+        <div class="travel-explorer-title"><h3 data-city-title>城市</h3><span data-city-count></span></div>
+        <div class="travel-city-list" data-city-list aria-live="polite"></div>
+      </section>
+      <div class="travel-detail" data-detail aria-live="polite" hidden></div>
     </aside>
   </div>
   <footer class="travel-footer"><span>保持好奇，继续出发。</span><span>地图数据：<a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener noreferrer">Natural Earth</a> / <a href="https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json" target="_blank" rel="noopener noreferrer">DataV</a></span></footer>
